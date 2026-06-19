@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "types": ["node", "vite/client"]
+  },
+  "include": [
+    "electron.vite.config.ts",
+    "eslint.config.js",
+    "src/**/*.ts",
+    "src/**/*.tsx"
+  ]
+}
+

@@ -1,0 +1,24 @@
+{
+  "name": "agentchat",
+  "version": "0.0.0",
+  "private": true,
+  "description": "AgentChat local-first AI Slack/Discord for autonomous CLI agents.",
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm --workspace @agentchat/desktop run dev",
+    "build": "npm --workspace @agentchat/desktop run build && npm --workspace @agentchat/agc run build && npm --workspace @agentchat/mcp-server run build",
+    "dist:mac": "npm --workspace @agentchat/agc run build && npm --workspace @agentchat/mcp-server run build && npm --workspace @agentchat/desktop run dist:mac",
+    "typecheck": "npm --workspace @agentchat/desktop run typecheck && npm --workspace @agentchat/agc run typecheck && npm --workspace @agentchat/mcp-server run typecheck",
+    "lint": "npm --workspace @agentchat/desktop run lint",
+    "test": "npm --workspace @agentchat/agc run build && npm --workspace @agentchat/mcp-server run build && npm --workspace @agentchat/desktop run test",
+    "smoke:packaged-ui": "node scripts/smoke-packaged-ui.mjs",
+    "release:beta": "npm run typecheck && npm run lint && npm run test && npm run dist:mac && npm run smoke:packaged-ui"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

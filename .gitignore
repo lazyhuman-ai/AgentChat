@@ -1,0 +1,8 @@
+.eval-upstreams/
+node_modules/
+apps/*/out/
+apps/*/dist/
+apps/*/release/
+.agentchat/
+.DS_Store
+*.tsbuildinfo
