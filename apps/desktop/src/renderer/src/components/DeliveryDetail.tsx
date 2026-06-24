@@ -59,10 +59,12 @@ export function DeliveryDetail({ onRetryReceipt, onSkipReceipt, receipts }: Deli
                 <div className="delivery-actions">
                   {receipt.deliveredAt ? <time>{receipt.deliveredAt}</time> : null}
                   {state === "failed" ? (
+                    <button onClick={() => onRetryReceipt(receipt.id)} type="button">
+                      Retry
+                    </button>
+                  ) : null}
+                  {state === "failed" || state === "unread" ? (
                     <>
-                      <button onClick={() => onRetryReceipt(receipt.id)} type="button">
-                        Retry
-                      </button>
                       <button className="danger-button" onClick={() => onSkipReceipt(receipt.id)} type="button">
                         Skip
                       </button>

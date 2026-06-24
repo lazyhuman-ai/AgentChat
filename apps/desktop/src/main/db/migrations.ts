@@ -158,7 +158,41 @@ const migrations = [
     mime_type TEXT,
     byte_size INTEGER NOT NULL,
     created_at INTEGER NOT NULL
-  )`
+  )`,
+  `CREATE TABLE IF NOT EXISTS agent_participants (
+    id TEXT PRIMARY KEY,
+    group_id TEXT NOT NULL,
+    agent_id TEXT NOT NULL,
+    alias TEXT NOT NULL,
+    initials TEXT NOT NULL,
+    color TEXT NOT NULL,
+    created_by_user_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    archived_at INTEGER
+  )`,
+  `CREATE INDEX IF NOT EXISTS agent_participants_group_idx ON agent_participants (group_id)`,
+  `CREATE INDEX IF NOT EXISTS agent_participants_agent_idx ON agent_participants (agent_id)`,
+  `ALTER TABLE adapter_configs ADD COLUMN name TEXT`,
+  `ALTER TABLE adapter_configs ADD COLUMN mode TEXT NOT NULL DEFAULT 'tmux'`,
+  `ALTER TABLE adapter_configs ADD COLUMN provider TEXT NOT NULL DEFAULT 'custom'`,
+  `ALTER TABLE adapter_configs ADD COLUMN provider_version TEXT`,
+  `ALTER TABLE adapter_configs ADD COLUMN last_probe_json TEXT`,
+  `ALTER TABLE adapter_configs ADD COLUMN last_probed_at INTEGER`,
+  `ALTER TABLE workspace_sessions ADD COLUMN participant_id TEXT`,
+  `CREATE INDEX IF NOT EXISTS workspace_sessions_participant_idx ON workspace_sessions (participant_id)`,
+  `ALTER TABLE workspace_sessions ADD COLUMN external_session_id TEXT`,
+  `ALTER TABLE workspace_sessions ADD COLUMN external_session_meta_json TEXT`,
+  `ALTER TABLE workspace_sessions ADD COLUMN archived_at INTEGER`,
+  `ALTER TABLE messages ADD COLUMN sender_participant_id TEXT`,
+  `ALTER TABLE messages ADD COLUMN sender_display_name TEXT`,
+  `ALTER TABLE messages ADD COLUMN sender_initials TEXT`,
+  `ALTER TABLE messages ADD COLUMN sender_color TEXT`,
+  `ALTER TABLE delivery_receipts ADD COLUMN participant_id TEXT`,
+  `ALTER TABLE delivery_batches ADD COLUMN participant_id TEXT`,
+  `ALTER TABLE channel_notes ADD COLUMN participant_id TEXT`,
+  `DROP INDEX IF EXISTS workspace_sessions_group_agent_unique`,
+  `CREATE INDEX IF NOT EXISTS workspace_sessions_group_agent_idx ON workspace_sessions (group_id, agent_id)`
 ];
 
 export function runMigrations(sqlite: Database.Database): void {

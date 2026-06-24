@@ -1,4 +1,4 @@
-import { Bot, ChevronDown, Hash, MessageSquare, Users } from "lucide-react";
+import { Bot, ChevronDown, Hash, MessageSquare, Plus, Trash2, Users } from "lucide-react";
 
 import type { AgentSummary, ChannelSummary } from "../../../shared/types";
 import { Avatar } from "./Avatar";
@@ -6,17 +6,36 @@ import { Avatar } from "./Avatar";
 interface SidebarProps {
   agents: AgentSummary[];
   channels: ChannelSummary[];
-  selectedChannelId: string;
+  activeAgentId?: string;
+  isDemoProject: boolean;
+  projectName: string;
+  selectedChannelId?: string;
+  viewMode: "channel" | "workspace";
+  onOpenWorkspace: (agentId: string) => void;
+  onOpenAddAgent: () => void;
   onSelectChannel: (channelId: string) => void;
+  onDeleteChannel: (channelId: string) => void;
 }
 
-export function Sidebar({ agents, channels, selectedChannelId, onSelectChannel }: SidebarProps) {
+export function Sidebar({
+  activeAgentId,
+  agents,
+  channels,
+  isDemoProject,
+  onOpenWorkspace,
+  onOpenAddAgent,
+  onDeleteChannel,
+  onSelectChannel,
+  projectName,
+  selectedChannelId,
+  viewMode
+}: SidebarProps) {
   return (
     <aside className="sidebar">
       <div className="workspace-title">
         <div>
-          <strong>AgentChat</strong>
-          <span>Product Design</span>
+          <strong>{projectName}</strong>
+          <span>{isDemoProject ? "Demo project" : "Project group"}</span>
         </div>
         <ChevronDown size={18} />
       </div>
@@ -27,16 +46,27 @@ export function Sidebar({ agents, channels, selectedChannelId, onSelectChannel }
           Channels
         </div>
         {channels.map((channel) => (
-          <button
-            className={`sidebar-row ${channel.id === selectedChannelId ? "selected" : ""}`}
-            key={channel.id}
-            onClick={() => onSelectChannel(channel.id)}
-            type="button"
-          >
-            <Hash size={15} />
-            <span>{channel.name}</span>
-            {channel.unread ? <em>{channel.unread}</em> : null}
-          </button>
+          <div className="sidebar-row-shell" key={channel.id}>
+            <button
+              className={`sidebar-row ${channel.id === selectedChannelId ? "selected" : ""}`}
+              onClick={() => onSelectChannel(channel.id)}
+              type="button"
+            >
+              <Hash size={15} />
+              <span>{channel.name}</span>
+              {channel.unread ? <em>{channel.unread}</em> : null}
+            </button>
+            {channel.type === "subgroup" ? (
+              <button
+                aria-label={`Delete ${channel.name}`}
+                className="row-icon-button danger"
+                onClick={() => onDeleteChannel(channel.id)}
+                type="button"
+              >
+                <Trash2 size={13} />
+              </button>
+            ) : null}
+          </div>
         ))}
       </section>
 
@@ -44,11 +74,20 @@ export function Sidebar({ agents, channels, selectedChannelId, onSelectChannel }
         <div className="section-label">
           <Bot size={14} />
           Agents
+          <button aria-label="Add agent to project" className="section-icon-button" onClick={onOpenAddAgent} type="button">
+            <Plus size={13} />
+          </button>
         </div>
         {agents.map((agent) => (
-          <button className="sidebar-row agent-row" key={agent.id} type="button">
+          <button
+            className={`sidebar-row agent-row ${viewMode === "workspace" && agent.id === activeAgentId ? "selected" : ""}`}
+            key={agent.id}
+            onClick={() => onOpenWorkspace(agent.id)}
+            type="button"
+          >
             <Avatar color={agent.color} label={agent.initials} size="sm" />
             <span>{agent.name}</span>
+            {agent.runtimeDetail ? <em className={agent.status === "error" ? "danger" : "warning"}>{agent.status === "error" ? "error" : "warn"}</em> : null}
             {agent.failed > 0 ? <em className="danger">{agent.failed}</em> : null}
             {agent.unread > 0 && agent.failed === 0 ? <em>{agent.unread}</em> : null}
           </button>

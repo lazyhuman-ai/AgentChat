@@ -1,8 +1,17 @@
-import type { AgentChatSnapshot, CreateGroupInput, CreateMessageInput } from "../../../shared/types";
+import type {
+  AddAgentParticipantInput,
+  AgentChatSnapshot,
+  AgentDirectoryItem,
+  CreateAgentDirectoryInput,
+  CreateGroupInput,
+  CreateMessageInput
+} from "../../../shared/types";
 
 async function readJson<T>(response: Response): Promise<T> {
   if (!response.ok) {
-    throw new Error(`AgentChat API request failed: ${response.status}`);
+    const body = await response.json().catch(() => undefined) as { error?: string } | undefined;
+
+    throw new Error(body?.error ?? `AgentChat API request failed: ${response.status}`);
   }
 
   return (await response.json()) as T;
@@ -30,6 +39,54 @@ export async function createGroup(baseUrl: string, input: CreateGroupInput): Pro
   );
 }
 
+export async function deleteProjectGroup(baseUrl: string, groupId: string): Promise<AgentChatSnapshot> {
+  return readJson<AgentChatSnapshot>(
+    await fetch(`${baseUrl}/groups/${encodeURIComponent(groupId)}`, {
+      method: "DELETE"
+    })
+  );
+}
+
+export async function deleteChannel(baseUrl: string, groupId: string, channelId: string): Promise<AgentChatSnapshot> {
+  return readJson<AgentChatSnapshot>(
+    await fetch(`${baseUrl}/groups/${encodeURIComponent(groupId)}/channels/${encodeURIComponent(channelId)}`, {
+      method: "DELETE"
+    })
+  );
+}
+
+export async function addChannelMember(
+  baseUrl: string,
+  groupId: string,
+  channelId: string,
+  participantId: string
+): Promise<AgentChatSnapshot> {
+  return readJson<AgentChatSnapshot>(
+    await fetch(
+      `${baseUrl}/groups/${encodeURIComponent(groupId)}/channels/${encodeURIComponent(channelId)}/members/${encodeURIComponent(participantId)}`,
+      {
+        method: "POST"
+      }
+    )
+  );
+}
+
+export async function removeChannelMember(
+  baseUrl: string,
+  groupId: string,
+  channelId: string,
+  participantId: string
+): Promise<AgentChatSnapshot> {
+  return readJson<AgentChatSnapshot>(
+    await fetch(
+      `${baseUrl}/groups/${encodeURIComponent(groupId)}/channels/${encodeURIComponent(channelId)}/members/${encodeURIComponent(participantId)}`,
+      {
+        method: "DELETE"
+      }
+    )
+  );
+}
+
 export async function createMessage(baseUrl: string, input: CreateMessageInput): Promise<AgentChatSnapshot> {
   return readJson<AgentChatSnapshot>(
     await fetch(`${baseUrl}/messages`, {
@@ -38,6 +95,87 @@ export async function createMessage(baseUrl: string, input: CreateMessageInput):
         "Content-Type": "application/json"
       },
       body: JSON.stringify(input)
+    })
+  );
+}
+
+export async function getAgentDirectory(baseUrl: string): Promise<AgentDirectoryItem[]> {
+  return readJson<AgentDirectoryItem[]>(await fetch(`${baseUrl}/agents`));
+}
+
+export async function createAgentDirectoryItem(
+  baseUrl: string,
+  input: CreateAgentDirectoryInput
+): Promise<AgentDirectoryItem[]> {
+  return readJson<AgentDirectoryItem[]>(
+    await fetch(`${baseUrl}/agents`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(input)
+    })
+  );
+}
+
+export async function probeAgent(
+  baseUrl: string,
+  input: { provider: string; command?: string; args?: string[]; mode?: string }
+): Promise<{
+  ok: boolean;
+  provider: string;
+  command: string;
+  args: string[];
+  version: string;
+  adapter?: {
+    launch?: {
+      command?: string;
+      args: string[];
+      onboardingDelivery?: string;
+      summary?: string;
+    };
+    resume?: {
+      args: string[];
+      summary?: string;
+    };
+  };
+  preflight?: { ok: boolean; reason?: string; action?: string; logs: string[] };
+  resume: { ok: boolean; reason?: string; action?: string };
+  logs: string[];
+}> {
+  return readJson(
+    await fetch(`${baseUrl}/agents/probe`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(input)
+    })
+  );
+}
+
+export async function addAgentParticipant(
+  baseUrl: string,
+  input: AddAgentParticipantInput
+): Promise<AgentChatSnapshot> {
+  return readJson<AgentChatSnapshot>(
+    await fetch(`${baseUrl}/groups/${encodeURIComponent(input.groupId)}/participants`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        agentId: input.agentId,
+        alias: input.alias
+      })
+    })
+  );
+}
+
+export async function removeAgentParticipant(baseUrl: string, groupId: string, participantId: string): Promise<AgentChatSnapshot> {
+  return readJson<AgentChatSnapshot>(
+    await fetch(`${baseUrl}/groups/${encodeURIComponent(groupId)}/participants/${encodeURIComponent(participantId)}`, {
+      method: "DELETE"
     })
   );
 }

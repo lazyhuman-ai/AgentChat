@@ -5,17 +5,21 @@
   "type": "module",
   "main": "./out/main/index.js",
   "scripts": {
+    "predev": "npm run rebuild:native",
     "dev": "electron-vite dev",
     "build": "npm run typecheck && electron-vite build",
-    "dist:mac": "npm run build && node ../../scripts/package-macos-dir.mjs",
+    "dist:mac": "npm run build && npm run rebuild:native && node ../../scripts/package-macos-dir.mjs && npm run rebuild:node",
     "preview": "electron-vite preview",
     "rebuild:node": "npm rebuild better-sqlite3 node-pty",
-    "rebuild:native": "electron-rebuild -f -w better-sqlite3,node-pty",
+    "rebuild:native": "electron-rebuild -f -v $(node -p \"require('electron/package.json').version\") -m ../.. -w better-sqlite3,node-pty",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint . --max-warnings=0",
-    "test": "npm run rebuild:node && vitest run --passWithNoTests && npm run rebuild:native"
+    "test": "npm run rebuild:node && vitest run --passWithNoTests && npm run rebuild:native",
+    "smoke:provider-preflight": "AGENTCHAT_LIVE_PROVIDER_PREFLIGHT=1 vitest run src/main/providerPreflight.live.test.ts",
+    "smoke:provider-workspaces": "AGENTCHAT_LIVE_PROVIDER_SMOKE=1 vitest run src/main/providerWorkspace.live.test.ts"
   },
   "dependencies": {
+    "@types/three": "^0.184.1",
     "@vitejs/plugin-react": "^5.1.1",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
@@ -26,7 +30,8 @@
     "lucide-react": "^0.562.0",
     "node-pty": "^1.1.0",
     "react": "^19.2.3",
-    "react-dom": "^19.2.3"
+    "react-dom": "^19.2.3",
+    "three": "^0.184.0"
   },
   "devDependencies": {
     "@electron/rebuild": "^4.0.4",

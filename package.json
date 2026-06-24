@@ -9,14 +9,20 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "npm --workspace @agentchat/desktop run dev",
+    "dev": "npm --workspace @agentchat/agc run build && npm --workspace @agentchat/mcp-server run build && npm --workspace @agentchat/desktop run dev",
     "build": "npm --workspace @agentchat/desktop run build && npm --workspace @agentchat/agc run build && npm --workspace @agentchat/mcp-server run build",
     "dist:mac": "npm --workspace @agentchat/agc run build && npm --workspace @agentchat/mcp-server run build && npm --workspace @agentchat/desktop run dist:mac",
     "typecheck": "npm --workspace @agentchat/desktop run typecheck && npm --workspace @agentchat/agc run typecheck && npm --workspace @agentchat/mcp-server run typecheck",
     "lint": "npm --workspace @agentchat/desktop run lint",
     "test": "npm --workspace @agentchat/agc run build && npm --workspace @agentchat/mcp-server run build && npm --workspace @agentchat/desktop run test",
     "smoke:packaged-ui": "node scripts/smoke-packaged-ui.mjs",
-    "release:beta": "npm run typecheck && npm run lint && npm run test && npm run dist:mac && npm run smoke:packaged-ui"
+    "smoke:agent-roundtrip-ui": "node scripts/smoke-agent-roundtrip-ui.mjs",
+    "smoke:agent-collaboration-ui": "node scripts/smoke-agent-collaboration-ui.mjs",
+    "smoke:four-provider-programs": "node scripts/smoke-four-provider-programs.mjs",
+    "smoke:provider-preflight": "npm --workspace @agentchat/desktop run smoke:provider-preflight",
+    "smoke:provider-workspaces": "npm --workspace @agentchat/agc run build && npm --workspace @agentchat/mcp-server run build && npm --workspace @agentchat/desktop run rebuild:node && npm --workspace @agentchat/desktop run smoke:provider-workspaces",
+    "release:beta": "npm run typecheck && npm run lint && npm run test && npm run dist:mac && npm run smoke:packaged-ui",
+    "release:real-providers": "npm run release:beta && npm run smoke:provider-workspaces && npm run smoke:agent-roundtrip-ui && npm run smoke:agent-collaboration-ui"
   },
   "engines": {
     "node": ">=22"

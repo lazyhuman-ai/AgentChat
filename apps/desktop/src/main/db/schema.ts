@@ -3,10 +3,16 @@ import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqli
 export const adapterConfigs = sqliteTable("adapter_configs", {
   id: text("id").primaryKey(),
   agentId: text("agent_id").notNull(),
+  name: text("name"),
+  mode: text("mode").notNull().default("tmux"),
+  provider: text("provider").notNull().default("custom"),
   command: text("command").notNull(),
   argsJson: text("args_json").notNull().default("[]"),
   defaultCwd: text("default_cwd"),
   envJson: text("env_json"),
+  providerVersion: text("provider_version"),
+  lastProbeJson: text("last_probe_json"),
+  lastProbedAt: integer("last_probed_at"),
   supportsMcp: integer("supports_mcp", { mode: "boolean" }).notNull().default(false),
   createdAt: integer("created_at").notNull(),
   updatedAt: integer("updated_at").notNull()
@@ -50,6 +56,26 @@ export const groupMembers = sqliteTable(
   })
 );
 
+export const agentParticipants = sqliteTable(
+  "agent_participants",
+  {
+    id: text("id").primaryKey(),
+    groupId: text("group_id").notNull(),
+    agentId: text("agent_id").notNull(),
+    alias: text("alias").notNull(),
+    initials: text("initials").notNull(),
+    color: text("color").notNull(),
+    createdByUserId: text("created_by_user_id").notNull(),
+    createdAt: integer("created_at").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+    archivedAt: integer("archived_at")
+  },
+  (table) => ({
+    groupIdx: index("agent_participants_group_idx").on(table.groupId),
+    agentIdx: index("agent_participants_agent_idx").on(table.agentId)
+  })
+);
+
 export const channels = sqliteTable(
   "channels",
   {
@@ -88,19 +114,24 @@ export const workspaceSessions = sqliteTable(
     id: text("id").primaryKey(),
     groupId: text("group_id").notNull(),
     agentId: text("agent_id").notNull(),
+    participantId: text("participant_id"),
     adapterConfigId: text("adapter_config_id").notNull(),
     cwd: text("cwd").notNull(),
     status: text("status").notNull(),
     terminalId: text("terminal_id").notNull(),
     processId: integer("process_id"),
+    externalSessionId: text("external_session_id"),
+    externalSessionMetaJson: text("external_session_meta_json"),
     lastStartedAt: integer("last_started_at"),
     lastSeenAt: integer("last_seen_at"),
     lastError: text("last_error"),
     createdAt: integer("created_at").notNull(),
-    updatedAt: integer("updated_at").notNull()
+    updatedAt: integer("updated_at").notNull(),
+    archivedAt: integer("archived_at")
   },
   (table) => ({
-    uniqueWorkspace: uniqueIndex("workspace_sessions_group_agent_unique").on(table.groupId, table.agentId)
+    groupAgentIdx: index("workspace_sessions_group_agent_idx").on(table.groupId, table.agentId),
+    participantIdx: index("workspace_sessions_participant_idx").on(table.participantId)
   })
 );
 
@@ -112,6 +143,10 @@ export const messages = sqliteTable(
     channelId: text("channel_id").notNull(),
     senderType: text("sender_type").notNull(),
     senderId: text("sender_id").notNull(),
+    senderParticipantId: text("sender_participant_id"),
+    senderDisplayName: text("sender_display_name"),
+    senderInitials: text("sender_initials"),
+    senderColor: text("sender_color"),
     sourceWorkspaceSessionId: text("source_workspace_session_id"),
     body: text("body").notNull(),
     bodyFormat: text("body_format").notNull().default("plain"),
@@ -134,6 +169,7 @@ export const deliveryReceipts = sqliteTable(
     groupId: text("group_id").notNull(),
     channelId: text("channel_id").notNull(),
     agentId: text("agent_id").notNull(),
+    participantId: text("participant_id"),
     workspaceSessionId: text("workspace_session_id").notNull(),
     status: text("status").notNull(),
     reason: text("reason"),
@@ -161,6 +197,7 @@ export const deliveryBatches = sqliteTable("delivery_batches", {
   workspaceSessionId: text("workspace_session_id").notNull(),
   groupId: text("group_id").notNull(),
   agentId: text("agent_id").notNull(),
+  participantId: text("participant_id"),
   status: text("status").notNull(),
   messageCount: integer("message_count").notNull(),
   channelCount: integer("channel_count").notNull(),
@@ -179,6 +216,7 @@ export const channelNotes = sqliteTable(
     workspaceSessionId: text("workspace_session_id").notNull(),
     channelId: text("channel_id").notNull(),
     agentId: text("agent_id").notNull(),
+    participantId: text("participant_id"),
     note: text("note").notNull(),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull()
@@ -198,4 +236,3 @@ export const messageBlobs = sqliteTable("message_blobs", {
   byteSize: integer("byte_size").notNull(),
   createdAt: integer("created_at").notNull()
 });
-

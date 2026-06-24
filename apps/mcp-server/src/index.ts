@@ -6,6 +6,7 @@ import { z } from "zod/v4";
 
 interface WorkspaceEnv {
   agentId: string;
+  participantId: string;
   apiUrl: string;
   authToken: string;
   groupId: string;
@@ -17,6 +18,7 @@ function requireEnv(): WorkspaceEnv {
   const authToken = process.env.AGENTCHAT_AUTH_TOKEN;
   const workspaceId = process.env.AGENTCHAT_WORKSPACE_ID;
   const agentId = process.env.AGENTCHAT_AGENT_ID;
+  const participantId = process.env.AGENTCHAT_PARTICIPANT_ID;
   const groupId = process.env.AGENTCHAT_GROUP_ID;
 
   if (!apiUrl || !authToken || !workspaceId || !agentId || !groupId) {
@@ -25,6 +27,7 @@ function requireEnv(): WorkspaceEnv {
 
   return {
     agentId,
+    participantId: participantId ?? agentId,
     apiUrl,
     authToken,
     groupId,
@@ -39,6 +42,7 @@ async function requestJson(env: WorkspaceEnv, path: string, init: RequestInit = 
       authorization: `Bearer ${env.authToken}`,
       "content-type": "application/json",
       "x-agentchat-agent-id": env.agentId,
+      "x-agentchat-participant-id": env.participantId,
       "x-agentchat-group-id": env.groupId,
       "x-agentchat-workspace-id": env.workspaceId,
       ...init.headers
@@ -54,6 +58,26 @@ async function requestJson(env: WorkspaceEnv, path: string, init: RequestInit = 
   }
 
   return payload;
+}
+
+async function resolveChannelId(env: WorkspaceEnv, channel: string): Promise<string> {
+  const channels = await requestJson(env, `/workspaces/${encodeURIComponent(env.workspaceId)}/channels`);
+
+  if (!Array.isArray(channels)) {
+    return channel;
+  }
+
+  const match = channels.find((item) => {
+    if (!item || typeof item !== "object") {
+      return false;
+    }
+
+    const candidate = item as Record<string, unknown>;
+
+    return candidate.id === channel || candidate.name === channel;
+  });
+
+  return match && typeof match === "object" && "id" in match ? String((match as Record<string, unknown>).id) : channel;
 }
 
 function asToolText(value: unknown) {
@@ -78,16 +102,19 @@ function registerTools(server: McpServer, env: WorkspaceEnv): void {
         text: z.string().min(1)
       }
     },
-    async ({ channel_id: channelId, text }) =>
-      asToolText(
+    async ({ channel_id: channelId, text }) => {
+      const resolvedChannelId = await resolveChannelId(env, channelId);
+
+      return asToolText(
         await requestJson(env, "/agent/messages", {
           method: "POST",
           body: JSON.stringify({
-            channelId,
+            channelId: resolvedChannelId,
             body: text
           })
         })
-      )
+      );
+    }
   );
 
   server.registerTool(
@@ -106,23 +133,43 @@ function registerTools(server: McpServer, env: WorkspaceEnv): void {
   );
 
   server.registerTool(
+    "agc_heartbeat",
+    {
+      title: "AgentChat Heartbeat",
+      description: "Privately tell AgentChat this workspace is still working but not ready for more unread messages.",
+      inputSchema: {
+        note: z.string().optional()
+      }
+    },
+    async ({ note }) =>
+      asToolText(
+        await requestJson(env, `/workspaces/${encodeURIComponent(env.workspaceId)}/heartbeat`, {
+          method: "POST",
+          body: JSON.stringify({
+            note
+          })
+        })
+      )
+  );
+
+  server.registerTool(
     "agc_create_subgroup",
     {
       title: "Create AgentChat Subgroup",
       description: "Create a subgroup with existing parent group members and send the initial subgroup message.",
       inputSchema: {
         name: z.string().min(1),
-        member_agent_ids: z.array(z.string().min(1)).min(1),
+        member_ids: z.array(z.string().min(1)).min(1),
         message: z.string().min(1)
       }
     },
-    async ({ name, member_agent_ids: memberAgentIds, message }) =>
+    async ({ name, member_ids: memberParticipantIds, message }) =>
       asToolText(
         await requestJson(env, "/subgroups", {
           method: "POST",
           body: JSON.stringify({
             name,
-            memberAgentIds,
+            memberParticipantIds,
             message
           })
         })
@@ -133,10 +180,10 @@ function registerTools(server: McpServer, env: WorkspaceEnv): void {
     "agc_list_channels",
     {
       title: "List AgentChat Channels",
-      description: "List channels visible in the current AgentChat group.",
+      description: "List channels visible to this AgentChat workspace.",
       inputSchema: {}
     },
-    async () => asToolText(await requestJson(env, `/groups/${encodeURIComponent(env.groupId)}/channels`))
+    async () => asToolText(await requestJson(env, `/workspaces/${encodeURIComponent(env.workspaceId)}/channels`))
   );
 
   server.registerTool(

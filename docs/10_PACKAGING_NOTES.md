@@ -15,9 +15,12 @@ Included runtime pieces:
 - bundled Electron renderer and main process
 - local SQLite runtime dependencies
 - terminal native dependencies
+- tmux-backed workspace runtime support
 - `agc` CLI resource
 - AgentChat MCP server resource
 - `AgentChat` bundle executable and AgentChat Info.plist metadata
+
+`dist:mac` must rebuild native dependencies for the Electron runtime before packaging, copy those Electron-ABI modules into the app bundle, then restore local workspace dependencies to the normal Node ABI. Packaged smoke should fail if copied native modules were built for the wrong runtime ABI.
 
 ## Known Limitations
 
@@ -34,7 +37,14 @@ The V1 packaging smoke is automated:
 npm run smoke:packaged-ui
 ```
 
-The manual checklist behind that smoke is:
+The real-provider packaged smokes are opt-in because they consume local provider sessions:
+
+```bash
+npm run smoke:agent-roundtrip-ui
+npm run smoke:agent-collaboration-ui
+```
+
+The smoke verifies that the packaged bundle contains the runtime resources and that the UI can open a workspace. The manual checklist behind that smoke is:
 
 1. Run `npm run dist:mac`.
 2. Start `apps/desktop/release/mac-arm64/AgentChat.app`.
@@ -42,3 +52,7 @@ The manual checklist behind that smoke is:
 4. Confirm `Contents/Resources/agc/index.js` exists.
 5. Confirm `Contents/Resources/mcp-server/index.js` exists.
 6. Confirm `Contents/MacOS/AgentChat` exists and `Info.plist` names `AgentChat`.
+7. Confirm the packaged app can find the configured provider CLI even when launched with a GUI-like minimal `PATH`.
+8. Confirm Codex first-run project trust prompts are visible in the real workspace instead of being mistaken for an AgentChat launch failure.
+9. Confirm packaged smokes reject the legacy `agc real-agent` bridge banner as a false success signal.
+10. For real-provider release verification, run `npm run release:real-providers` to confirm Codex, Claude Code, Hermes, and OpenCode can start as real interactive tmux-hosted sessions and complete three user-message reply rounds.

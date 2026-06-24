@@ -23,12 +23,20 @@ flowchart TD
   DE --> DQ["Delivery Queues"]
   DE --> SM
 
-  SM --> PTY["Terminal / PTY Manager"]
+  SM --> RT["Workspace Runtime Manager"]
 
-  PTY --> C["Codex CLI"]
-  PTY --> CL["Claude Code CLI"]
-  PTY --> H["Hermes CLI"]
-  PTY --> O["OpenCode CLI"]
+  RT --> TMUX["tmux Backend"]
+  RT --> PTY["Direct node-pty Fallback"]
+
+  TMUX --> C["Codex CLI"]
+  TMUX --> CL["Claude Code CLI"]
+  TMUX --> H["Hermes CLI"]
+  TMUX --> O["OpenCode CLI"]
+
+  PTY --> C
+  PTY --> CL
+  PTY --> H
+  PTY --> O
 
   C --> CLI
   CL --> CLI
@@ -116,26 +124,49 @@ Responsible for agent workspace lifecycle.
 V1 session key:
 
 ```text
-workspace_session = parent_group_id + agent_id
+workspace_session = parent_group_id + participant_id
 ```
 
 Rules:
 
-- one agent has one workspace session per parent project group
+- one project participant has one workspace session per parent project group
+- the same global agent can have multiple project participants and multiple sessions in one group
 - subgroups reuse the parent project workspace session
-- WorkspaceSession is strongly bound to a terminal tab
-- clicking an agent opens or focuses this terminal tab
-- restarting a session reinjects onboarding context and keeps queued unread messages
+- WorkspaceSession is strongly bound to a terminal workspace entry in the UI
+- WorkspaceSession may also own a provider-native external session id when the provider supports it; this id is stored separately from the tmux runtime/terminal id and should be reused across restarts
+- clicking an agent participant opens or focuses an attach view for that workspace
+- V1 prefers the `tmux` backend: tmux owns the long-running real provider CLI session, while the UI attaches through node-pty and xterm.js
+- direct node-pty launch remains a fallback for environments without tmux or for explicit testing
+- `bridge` / `agc real-agent` is a compatibility and smoke-test mode only; it is not the default real-agent workspace model
+- restarting a tmux workspace kills the old tmux session for that WorkspaceSession, opens the same WorkspaceSession/terminal binding again, reinjects onboarding context, then writes full visible project chat history to stdin as recovery context
+- if the new runtime fails to launch during restart, the same WorkspaceSession must be marked `error`; restart failure must not create a new session identity or leave the UI stuck in a restarting state
+- restart recovery does not mutate delivery receipts; queued unread messages remain queued until `agc ready`
+- runtime lifecycle state must be written back to `WorkspaceSession.status`, `last_seen_at`, and `last_error` and pushed to the UI snapshot; startup, provider exit, tmux/session loss, and fallback warnings cannot live only as terminal text
+- readiness is explicit: only `agc ready` means the workspace can receive another unread batch
+- successful unread-batch delivery moves the WorkspaceSession to `working`; terminal output, `agc send`, `agc subgroup create`, `agc heartbeat`, and `agc ready` refresh activity
+- a non-ready workspace with no activity for the attention timeout becomes `attention`; AgentChat does not parse provider TUI text to guess whether the cause is permission, login, menu selection, or another provider-specific state
+- workspace launch failures before a terminal session is registered must still emit a runtime error for the target WorkspaceSession; an IPC exception alone is not sufficient visibility
+- a tmux workspace is not healthy merely because the tmux session still exists; focusing, attaching, and writing to a workspace must detect provider preflight or configured CLI-exit markers and surface them as runtime errors
+- onboarding or recovery injection failures must update `WorkspaceSession` runtime state, not only print text in the terminal
 
-## Terminal / PTY Manager
+## Workspace Runtime Manager
 
 Responsible for:
 
-- spawning CLI agent commands
-- maintaining terminal tabs
-- writing to stdin
+- spawning or attaching CLI agent commands
+- maintaining workspace terminal attach views
+- writing AgentChat batches to the actual provider session stdin
 - showing terminal output in the workspace view
 - detecting process exit
+- emitting runtime lifecycle events so the chat UI can show `starting`, `online`, `offline`, or `error` without pretending a dead provider is healthy
+
+Backend rules:
+
+- `tmux`: create one isolated tmux session per WorkspaceSession and launch the real provider CLI inside it.
+- `tmux`: write delivery batches with `tmux send-keys -l <text>` followed by a separate `tmux send-keys Enter`.
+- `tmux`: do not require the UI attach PTY to be open for `agc ready` delivery.
+- `native_terminal`: spawn the provider directly with node-pty; simpler but less persistent.
+- `bridge`: may call `agc real-agent` for automated smoke tests, but should not be presented as the mature product path.
 
 V1 does not parse terminal output into group messages. Agents must use `agc send` or MCP tools to send group messages.
 
@@ -149,6 +180,8 @@ MCP tools expose equivalent functionality for agents that support MCP. MCP is no
 
 V1 should use SQLite unless implementation constraints suggest otherwise.
 
+V1 accepts plaintext SQLite storage for Custom CLI env secrets. Runtime permissions are delegated to each underlying CLI agent.
+
 Long message, attachment, and batch files should live under the project path:
 
 ```text
@@ -158,4 +191,3 @@ Long message, attachment, and batch files should live under the project path:
 ```
 
 The database should store absolute file paths to these artifacts.
-

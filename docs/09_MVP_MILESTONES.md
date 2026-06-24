@@ -93,14 +93,17 @@ Acceptance:
 
 ## Milestone 5: Terminal Workspace Sessions
 
-Goal: open and manage agent terminal workspaces.
+Goal: open and manage real long-running agent terminal workspaces.
 
 Deliverables:
 
-- node-pty integration
+- tmux workspace backend
+- node-pty attach integration
+- direct node-pty fallback
 - xterm.js terminal view
 - WorkspaceSession to terminal tab binding
 - launch configured CLI agent
+- provider launch adapters for Codex, Claude Code, Hermes, and OpenCode
 - inject environment variables
 - inject onboarding context
 - process exit status
@@ -108,8 +111,9 @@ Deliverables:
 Acceptance:
 
 - clicking Codex opens/focuses Codex workspace terminal for the current group
-- workspace session is keyed by `group_id + agent_id`
+- workspace session is keyed by `group_id + participant_id`
 - subgroup does not create a separate workspace session
+- closing or detaching the UI terminal does not kill the tmux-hosted provider session
 
 ## Milestone 6: Batch Delivery Through stdin
 
@@ -122,10 +126,13 @@ Deliverables:
 - batch write to terminal stdin
 - receipts marked delivered after write success
 - failure handling
+- workspace activity tracking with `working` and `attention` states
 
 Acceptance:
 
 - queued message becomes read only after stdin write
+- successful unread-batch write marks the workspace `working` until that workspace calls `agc ready`
+- a non-ready workspace with no activity becomes `attention` without parsing terminal/TUI text
 - failed write is visible
 - skipped write unblocks later delivery with visible history gap
 - batch format matches `docs/03_MESSAGE_DELIVERY.md`
@@ -138,6 +145,7 @@ Deliverables:
 
 - `agc send --channel`
 - `agc ready`
+- `agc heartbeat`
 - `agc subgroup create`
 - `agc channels`
 - `agc group info`
@@ -151,6 +159,7 @@ Acceptance:
 - `agc send --channel main "..."` creates a visible agent message
 - missing `--channel` fails
 - `agc ready` delivers queued unread batch to the calling workspace
+- `agc heartbeat` refreshes private workspace liveness without creating a group message
 - channel notes appear in future batches
 
 ## Milestone 8: Subgroups
@@ -187,6 +196,7 @@ Acceptance:
 
 - MCP `agc_send_message` creates a message
 - MCP `agc_ready` triggers batch delivery
+- MCP `agc_heartbeat` refreshes private workspace liveness
 - MCP `agc_create_subgroup` follows the same validation rules as CLI
 
 ## Milestone 10: End-to-End CLI Agent Smoke Test
@@ -196,6 +206,7 @@ Goal: validate the real product loop with actual CLI agents.
 Deliverables:
 
 - configure Codex and Claude Code as agents
+- opt-in real provider smoke command: `npm run smoke:provider-workspaces`
 - create project group
 - send user message
 - deliver to agent terminal workspace
@@ -210,6 +221,8 @@ Acceptance:
 - at least one real CLI agent can send group messages through `agc`
 - message receipt states are trustworthy
 - user can open the agent workspace from the UI
+- the normal pass path uses real interactive provider sessions, not `agc real-agent`
+- Codex, Claude Code, Hermes, and OpenCode are considered complete only when the real provider smoke passes against installed CLIs; a bridge/auto-agent smoke is not sufficient evidence
 
 ## Milestone 11: Packaging Smoke
 
@@ -229,4 +242,3 @@ Acceptance:
 - app starts from packaged build
 - core smoke test still works
 - known unsigned/signing limitations are documented
-

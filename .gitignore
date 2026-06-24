@@ -4,5 +4,8 @@ apps/*/out/
 apps/*/dist/
 apps/*/release/
 .agentchat/
+**/.agentchat/
+*.sqlite
+*.sqlite-*
 .DS_Store
 *.tsbuildinfo

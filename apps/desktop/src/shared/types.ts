@@ -1,4 +1,5 @@
 export type DeliveryState = "queued" | "delivering" | "delivered" | "failed" | "skipped";
+export type WorkspaceStatus = "offline" | "starting" | "online" | "working" | "attention" | "unknown" | "error";
 
 export interface ProjectSummary {
   id: string;
@@ -13,23 +14,30 @@ export interface ChannelSummary {
   name: string;
   type: "main" | "subgroup";
   unread: number;
+  memberParticipantIds: string[];
 }
 
 export interface AgentSummary {
   id: string;
+  agentId: string;
+  participantId: string;
   name: string;
+  globalName: string;
   initials: string;
   color: string;
-  status: "offline" | "starting" | "online" | "unknown" | "error";
+  status: WorkspaceStatus;
   unread: number;
   failed: number;
   skipped: number;
   workspace: string;
+  workspaceSessionId: string;
+  runtimeDetail?: string;
 }
 
 export interface DeliveryReceiptView {
   id: string;
   agentId: string;
+  participantId: string;
   agentName: string;
   workspace: string;
   state: "read" | "unread" | "failed" | "skipped";
@@ -58,6 +66,24 @@ export interface AgentChatSnapshot {
   messages: MessageView[];
 }
 
+export interface AgentDirectoryItem {
+  id: string;
+  displayName: string;
+  kind: string;
+  initials: string;
+  color: string;
+  verified: boolean;
+  provider: string;
+  providerVersion?: string;
+  mode: "tmux" | "native_terminal" | "bridge";
+  command: string;
+  args: string[];
+  defaultCwd?: string;
+  env?: Record<string, string>;
+  lastProbeJson?: string;
+  usedByProjects: Array<{ groupId: string; groupName: string; alias: string; archived: boolean }>;
+}
+
 export interface CreateMessageInput {
   groupId: string;
   channelId: string;
@@ -72,14 +98,41 @@ export interface CreateGroupInput {
 
 export interface CreateAgentMessageInput extends CreateMessageInput {
   agentId: string;
+  participantId: string;
   workspaceSessionId: string;
 }
 
 export interface CreateSubgroupInput {
   groupId: string;
   creatorAgentId: string;
+  creatorParticipantId?: string;
   creatorWorkspaceSessionId: string;
   name: string;
-  memberAgentIds: string[];
+  memberAgentIds?: string[];
+  memberParticipantIds?: string[];
   message: string;
+}
+
+export interface CreateAgentDirectoryInput {
+  displayName: string;
+  kind: string;
+  color?: string;
+  initials?: string;
+  adapter: {
+    mode: "tmux" | "native_terminal" | "bridge";
+    provider: string;
+    command: string;
+    args: string[];
+    defaultCwd?: string;
+    env?: Record<string, string>;
+    supportsMcp?: boolean;
+    providerVersion?: string;
+    lastProbeJson?: string;
+  };
+}
+
+export interface AddAgentParticipantInput {
+  groupId: string;
+  agentId: string;
+  alias: string;
 }

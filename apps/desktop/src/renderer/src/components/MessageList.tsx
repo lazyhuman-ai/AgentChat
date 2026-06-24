@@ -1,5 +1,5 @@
 import { Send } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { MessageView, DeliveryReceiptView } from "../../../shared/types";
 import { Avatar } from "./Avatar";
@@ -11,6 +11,7 @@ function countByState(message: MessageView, state: DeliveryReceiptView["state"])
 
 interface MessageListProps {
   activeGroupId: string;
+  isDemoProject: boolean;
   selectedChannelId: string;
   selectedChannelName: string;
   messages: MessageView[];
@@ -21,6 +22,7 @@ interface MessageListProps {
 
 export function MessageList({
   activeGroupId: _activeGroupId,
+  isDemoProject,
   selectedChannelId: _selectedChannelId,
   selectedChannelName,
   messages,
@@ -29,7 +31,30 @@ export function MessageList({
   onSendMessage
 }: MessageListProps) {
   const [draft, setDraft] = useState("");
+  const [openDeliveryMessageId, setOpenDeliveryMessageId] = useState<string | null>(null);
+  const deliveryHostRef = useRef<HTMLDivElement | null>(null);
   const visibleMessages = useMemo(() => messages, [messages]);
+
+  useEffect(() => {
+    const closeOnOutsideClick = (event: MouseEvent) => {
+      if (!deliveryHostRef.current?.contains(event.target as Node)) {
+        setOpenDeliveryMessageId(null);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpenDeliveryMessageId(null);
+      }
+    };
+
+    document.addEventListener("mousedown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+
+    return () => {
+      document.removeEventListener("mousedown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, []);
 
   const submitMessage = async () => {
     const body = draft.trim();
@@ -47,7 +72,7 @@ export function MessageList({
       <header className="channel-header">
         <div>
           <h1># {selectedChannelName}</h1>
-          <p>Boss-facing project group for AgentChat V1 development.</p>
+          <p>{isDemoProject ? "Demo project with seeded AgentChat messages." : "Project group channel."}</p>
         </div>
         <button className="header-button" type="button">
           Delivery health
@@ -58,7 +83,7 @@ export function MessageList({
         <div className="date-divider">
           <span>Today</span>
         </div>
-        {visibleMessages.map((message, index) => (
+        {visibleMessages.map((message) => (
           <article className="message-row" key={message.id}>
             <Avatar color={message.authorColor} label={message.authorInitials} />
             <div className="message-content">
@@ -68,15 +93,25 @@ export function MessageList({
                 <time>{message.time}</time>
               </div>
               <p>{message.body}</p>
-              <div className="delivery-summary">
-                <button type="button">
+              <div className="delivery-summary" ref={openDeliveryMessageId === message.id ? deliveryHostRef : null}>
+                <button
+                  aria-expanded={openDeliveryMessageId === message.id}
+                  onClick={() => setOpenDeliveryMessageId((current) => (current === message.id ? null : message.id))}
+                  type="button"
+                >
                   {countByState(message, "read")} read · {countByState(message, "unread")} unread ·{" "}
                   {countByState(message, "failed")} failed · {countByState(message, "skipped")} skipped
                 </button>
-                {index === 0 ? (
+                {openDeliveryMessageId === message.id ? (
                   <DeliveryDetail
-                    onRetryReceipt={(receiptId) => void onRetryReceipt(receiptId)}
-                    onSkipReceipt={(receiptId) => void onSkipReceipt(receiptId)}
+                    onRetryReceipt={(receiptId) => {
+                      setOpenDeliveryMessageId(null);
+                      void onRetryReceipt(receiptId);
+                    }}
+                    onSkipReceipt={(receiptId) => {
+                      setOpenDeliveryMessageId(null);
+                      void onSkipReceipt(receiptId);
+                    }}
                     receipts={message.receipts}
                   />
                 ) : null}
